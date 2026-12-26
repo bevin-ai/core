@@ -13,6 +13,7 @@ import { Dashboard } from "./pages/Dashboard";
 import { Profile } from "./pages/Profile";
 import "./App.css";
 import { Settings } from "./pages/Settings";
+import { ModelsSettings } from "./pages/ModelsSettings";
 
 function App() {
   return (
@@ -59,6 +60,14 @@ function App() {
             element={
               <ProtectedRoute>
                 <Settings />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/settings/models"
+            element={
+              <ProtectedRoute>
+                <ModelsSettings />
               </ProtectedRoute>
             }
           />

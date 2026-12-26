@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/useAuth';
 import { ChatBot } from '../components/ChatBot';
+import type { SelectedChatModel } from '../components/ChatBot';
 import { API_BASE_URL } from '../config/api';
 import {
   LogOut,
@@ -26,6 +27,23 @@ interface Session {
   updatedAt: string;
 }
 
+interface ProviderCatalogItem {
+  id: string;
+  name: string;
+  models: { id: string; name: string }[];
+}
+
+interface ModelConnection {
+  id: string;
+  provider: string;
+  defaultModel: string;
+}
+
+interface GitHubRepository {
+  fullName: string;
+  installed: boolean;
+}
+
 export const Dashboard: React.FC = () => {
   const { logout, user } = useAuth();
   const [isLoggingOut, setIsLoggingOut] = useState(false);
@@ -34,6 +52,12 @@ export const Dashboard: React.FC = () => {
   // Drives the ChatBot key: changes when opening/creating a conversation,
   // but stays stable when a draft gets promoted to a real session.
   const [conversationKey, setConversationKey] = useState('new');
+  const [modelOptions, setModelOptions] = useState<SelectedChatModel[]>([]);
+  const [selectedModelKey, setSelectedModelKey] = useState('');
+  const [repositories, setRepositories] = useState<string[]>([]);
+  const [selectedRepository, setSelectedRepository] = useState('');
+  const [repositoriesLoading, setRepositoriesLoading] = useState(true);
+  const [repositoriesError, setRepositoriesError] = useState<string | null>(null);
 
   useEffect(() => {
     (async () => {
@@ -46,6 +70,102 @@ export const Dashboard: React.FC = () => {
         setConversationKey(data.sessions[0].id);
       }
     })();
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    void Promise.all([
+      fetch(`${API_BASE_URL}/api/model-connections`, { credentials: 'include' }),
+      fetch(`${API_BASE_URL}/api/model-connections/catalog`, { credentials: 'include' }),
+    ])
+      .then(async ([connectionsResponse, catalogResponse]) => {
+        const [connectionsData, catalogData] = await Promise.all([
+          connectionsResponse.json(),
+          catalogResponse.json(),
+        ]);
+        if (!connectionsResponse.ok) {
+          throw new Error(connectionsData.error || 'Could not load connected models.');
+        }
+        const catalogAvailable = catalogResponse.ok && Array.isArray(catalogData.providers);
+        if (!catalogAvailable) {
+          console.error('Failed to load Pi model catalog:', catalogData.error || catalogResponse.statusText);
+        }
+        return {
+          providers: connectionsData.providers as ProviderCatalogItem[],
+          connections: connectionsData.connections as ModelConnection[],
+          catalog: catalogAvailable ? catalogData.providers as ProviderCatalogItem[] : [],
+        };
+      })
+      .then(({ providers, connections, catalog }) => {
+        if (!active) return;
+        const options = connections.flatMap((connection) => {
+          const provider = providers.find((item) => item.id === connection.provider);
+          const listedModels = connection.provider === 'azure'
+            ? []
+            : catalog.find((item) => item.id === connection.provider)?.models || [];
+          const available = new Map(
+            listedModels.map((item) => [item.id, item]),
+          );
+          if (!available.has(connection.defaultModel)) {
+            available.set(connection.defaultModel, {
+              id: connection.defaultModel,
+              name: connection.defaultModel,
+            });
+          }
+          return [...available.values()].map((item) => ({
+            connectionId: connection.id,
+            providerName: provider?.name || connection.provider,
+            modelId: item.id,
+            modelName: item.name,
+          }));
+        });
+        setModelOptions(options);
+        const preferred = connections[0];
+        if (preferred) {
+          const key = `${preferred.id}:${preferred.defaultModel}`;
+          setSelectedModelKey(options.some((item) => `${item.connectionId}:${item.modelId}` === key)
+            ? key
+            : `${options[0]?.connectionId}:${options[0]?.modelId}`);
+        }
+      })
+      .catch((error) => console.error('Failed to load model connections:', error));
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    void fetch(`${API_BASE_URL}/api/github/repositories`, { credentials: 'include' })
+      .then(async (response) => {
+        const data = await response.json() as {
+          error?: string;
+          repositories?: GitHubRepository[];
+        };
+        if (!response.ok) {
+          throw new Error(data.error || 'Could not load GitHub repositories.');
+        }
+        if (!Array.isArray(data.repositories)) {
+          throw new Error('GitHub returned an invalid repository list.');
+        }
+        return data.repositories.filter((repo) => repo.installed);
+      })
+      .then((installedRepositories) => {
+        if (!active) return;
+        const options = installedRepositories.map((repo) => repo.fullName);
+        setRepositories(options);
+        setSelectedRepository((current) => options.length === 1
+          ? options[0]
+          : options.includes(current) ? current : '');
+      })
+      .catch((error) => {
+        console.error('Failed to load GitHub repositories:', error);
+        if (active) {
+          setRepositoriesError(error instanceof Error ? error.message : 'Could not load GitHub repositories.');
+        }
+      })
+      .finally(() => {
+        if (active) setRepositoriesLoading(false);
+      });
+    return () => { active = false; };
   }, []);
 
   // New session = local blank draft; the DB entry is created on the first message
@@ -116,6 +236,8 @@ export const Dashboard: React.FC = () => {
     message: string,
     history: { role: string; text: string }[],
     onChunk: (chunk: string) => void,
+    model: SelectedChatModel | null,
+    repoFullName: string | null,
   ): Promise<void> => {
     let sessionId = activeSessionId;
     const isFirst = sessionId === null;
@@ -124,9 +246,19 @@ export const Dashboard: React.FC = () => {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       credentials: 'include',
-      body: JSON.stringify({ message, history, first: isFirst }),
+      body: JSON.stringify({
+        message,
+        history,
+        first: isFirst,
+        modelConnectionId: model?.connectionId,
+        model: model?.modelId,
+        repoFullName: repoFullName || undefined,
+      }),
     });
-    if (!res.ok || !res.body) throw new Error('Chat request failed');
+    if (!res.ok || !res.body) {
+      const error = await res.json().catch(() => ({})) as { error?: string };
+      throw new Error(error.error || 'Chat request failed');
+    }
     const reader = res.body.getReader();
     const decoder = new TextDecoder();
 
@@ -263,7 +395,21 @@ export const Dashboard: React.FC = () => {
 
         <section className="dashboard-composer-area">
           <div className="bevin-wordmark"><Cpu size={22} fill="currentColor" /> <span>Bevin</span></div>
-          <ChatBot key={conversationKey} title="Bevin" compact sessionId={activeSessionId} onStreamMessage={handleStreamMessage} />
+          <ChatBot
+            key={conversationKey}
+            title="Bevin"
+            compact
+            sessionId={activeSessionId}
+            onStreamMessage={handleStreamMessage}
+            modelOptions={modelOptions}
+            selectedModelKey={selectedModelKey}
+            onSelectModel={setSelectedModelKey}
+            repositoryOptions={repositories}
+            selectedRepository={selectedRepository}
+            repositoriesLoading={repositoriesLoading}
+            repositoriesError={repositoriesError}
+            onSelectRepository={setSelectedRepository}
+          />
           <div className="connect-codebase">
             <span><GitPullRequest size={15} /> Connect your codebase to try Bevin for free</span>
             <a href="https://github.com/apps/bevin-ai/installations/new" target="_blank" rel="noreferrer">Connect</a>

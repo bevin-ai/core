@@ -1,0 +1,3 @@
+ALTER TABLE "ModelProviderConnection"
+ADD COLUMN "monthlyTokenLimit" INTEGER NOT NULL DEFAULT 0,
+ADD COLUMN "monthUsageTokens" INTEGER NOT NULL DEFAULT 0;

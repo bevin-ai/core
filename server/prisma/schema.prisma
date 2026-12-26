@@ -21,6 +21,26 @@ model User {
   updatedAt        DateTime  @updatedAt
   sessions         Session[]
   githubAccessToken String?
+  modelConnections ModelProviderConnection[]
+}
+
+model ModelProviderConnection {
+  id                  String   @id @default(cuid())
+  userId              String
+  user                User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  provider            String
+  encryptedConfig     String
+  defaultModel        String
+  monthlyBudgetUsd    Float    @default(0)
+  monthUsageUsd       Float    @default(0)
+  monthlyTokenLimit   Int      @default(0)
+  monthUsageTokens    Int      @default(0)
+  usageMonth          String?
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  @@unique([userId, provider])
+  @@index([userId])
 }
 
 model Session {

@@ -48,10 +48,11 @@ async function gh<T>(
 }
 
 // ponytail: per-repo token cache, never evicted on 401 — re-mint by restarting if a token is revoked
-async function installationToken(repoFullName: string): Promise<string> {
+export async function installationToken(repoFullName: string): Promise<string> {
   const cached = tokenCache.get(repoFullName);
   if (cached && cached.expiresAt > Date.now() + 60_000) return cached.token;
 
+  const [, repoName] = repoFullName.split('/');
   const { id } = await gh<{ id: number }>(
     `${API}/repos/${repoFullName}/installation`,
     'GET',
@@ -61,6 +62,7 @@ async function installationToken(repoFullName: string): Promise<string> {
     `${API}/app/installations/${id}/access_tokens`,
     'POST',
     appJwt(),
+    { repositories: [repoName] },
   );
   tokenCache.set(repoFullName, { token, expiresAt: Date.parse(expires_at) });
   return token;
@@ -134,6 +136,33 @@ export interface UserRepo {
   private: boolean;
   html_url: string;
   owner: { id: number; login: string; avatar_url: string };
+}
+
+export async function getRepository(
+  repoFullName: string,
+  userToken?: string,
+): Promise<{ id: number; full_name: string; private: boolean } | null> {
+  const response = await fetch(`${API}/repos/${repoFullName}`, {
+    headers: {
+      Accept: 'application/vnd.github+json',
+      'X-GitHub-Api-Version': '2022-11-28',
+      ...(userToken ? { Authorization: `Bearer ${userToken}` } : {}),
+    },
+    signal: AbortSignal.timeout(15_000),
+  });
+  if (response.status === 404) return null;
+  if (!response.ok) {
+    throw new Error(`GitHub repository lookup failed: ${response.status} ${await response.text()}`);
+  }
+  const repo = await response.json() as { id?: unknown; full_name?: unknown; private?: unknown };
+  if (
+    typeof repo.id !== 'number' ||
+    typeof repo.full_name !== 'string' ||
+    typeof repo.private !== 'boolean'
+  ) {
+    throw new Error('GitHub returned an invalid repository response');
+  }
+  return { id: repo.id, full_name: repo.full_name, private: repo.private };
 }
 
 /** All repos the user can access: own, collaborator, and organization repos. */

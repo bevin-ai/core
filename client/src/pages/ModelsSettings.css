@@ -1,0 +1,266 @@
+.models-settings {
+  max-width: 860px;
+}
+
+.models-section {
+  margin-top: 30px;
+  padding: 22px 24px;
+  background: #0f1011;
+  border: 1px solid #23252a;
+  border-radius: 12px;
+}
+
+.models-section-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+
+.models-section-heading h2 {
+  margin: 0;
+  color: #f7f8f8;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.models-section-heading p {
+  margin: 6px 0 0;
+  color: #a4a8b0;
+  font-size: 13px;
+}
+
+.models-connection-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.models-connection {
+  display: grid;
+  grid-template-columns: minmax(160px, 1fr) minmax(180px, 1.2fr) auto;
+  align-items: center;
+  gap: 20px;
+  padding: 14px 0;
+  border-top: 1px solid #23252a;
+}
+
+.models-connection-main {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+}
+
+.models-provider-mark {
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  flex: none;
+  color: #a9b0ff;
+  background: #191b25;
+  border: 1px solid #30334a;
+  border-radius: 9px;
+}
+
+.models-connection-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.models-connection-copy strong {
+  color: #f7f8f8;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.models-connection-copy span {
+  overflow: hidden;
+  color: #a4a8b0;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.models-budget {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  color: #b6bac1;
+  font-size: 12px;
+}
+
+.models-budget-track {
+  height: 4px;
+  overflow: hidden;
+  background: #292b31;
+  border-radius: 4px;
+}
+
+.models-budget-track i {
+  display: block;
+  height: 100%;
+  background: #828fff;
+  border-radius: inherit;
+}
+
+.models-remove {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 9px;
+  color: #c1a0a0;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.models-remove:hover:not(:disabled) {
+  color: #ffb4b4;
+  background: #211719;
+  border-color: #503035;
+}
+
+.models-remove:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.models-empty {
+  padding: 18px 0 4px;
+  color: #a4a8b0;
+  font-size: 13px;
+}
+
+.models-muted {
+  color: #b6bac1;
+  font-size: 13px;
+}
+
+.models-form {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.models-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  color: #e3e5e8;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.models-form input,
+.models-form select {
+  width: 100%;
+  min-height: 39px;
+  box-sizing: border-box;
+  padding: 9px 11px;
+  color: #f7f8f8;
+  background: #090a0b;
+  border: 1px solid #34363c;
+  border-radius: 7px;
+  font: inherit;
+  font-size: 13px;
+}
+
+.models-form input:focus,
+.models-form select:focus {
+  outline: 2px solid #828fff;
+  outline-offset: 2px;
+}
+
+.models-form input::placeholder {
+  color: #959ba5;
+}
+
+.models-form small {
+  color: #a4a8b0;
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.models-form-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+
+.models-form-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding-top: 16px;
+  border-top: 1px solid #23252a;
+}
+
+.models-form-actions > span,
+.models-security-note {
+  color: #a4a8b0;
+  font-size: 12px;
+}
+
+.models-save {
+  flex: none;
+}
+
+.models-notice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 16px;
+  padding: 10px 12px;
+  color: #b9e8c1;
+  background: #102016;
+  border: 1px solid #28533a;
+  border-radius: 8px;
+  font-size: 13px;
+}
+
+.models-security-note {
+  margin: 14px 4px 0;
+  line-height: 1.5;
+}
+
+.models-settings .st-head {
+  margin-bottom: 8px;
+}
+
+@media (max-width: 680px) {
+  .models-section {
+    padding: 18px 16px;
+  }
+
+  .models-connection {
+    grid-template-columns: 1fr auto;
+    gap: 12px;
+  }
+
+  .models-budget {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+
+  .models-remove {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .models-form-row {
+    grid-template-columns: 1fr;
+  }
+
+  .models-form-actions {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}

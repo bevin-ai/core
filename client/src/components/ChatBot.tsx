@@ -22,7 +22,9 @@ import {
   Terminal,
   Zap,
   RotateCcw,
-  Pencil
+  Pencil,
+  ChevronDown,
+  GitBranch,
 } from 'lucide-react';
 import './ChatBot.css';
 
@@ -44,9 +46,26 @@ interface ChatBotProps {
     message: string,
     history: { role: 'user' | 'assistant'; text: string }[],
     onChunk: (chunk: string) => void,
+    model: SelectedChatModel | null,
+    repoFullName: string | null,
   ) => Promise<void>;
+  modelOptions?: SelectedChatModel[];
+  selectedModelKey?: string;
+  onSelectModel?: (modelKey: string) => void;
+  repositoryOptions?: string[];
+  selectedRepository?: string;
+  repositoriesLoading?: boolean;
+  repositoriesError?: string | null;
+  onSelectRepository?: (repoFullName: string) => void;
   compact?: boolean;
   sessionId?: string | null;
+}
+
+export interface SelectedChatModel {
+  connectionId: string;
+  providerName: string;
+  modelId: string;
+  modelName: string;
 }
 
 const DEFAULT_SUGGESTIONS = [
@@ -119,7 +138,15 @@ export const ChatBot: React.FC<ChatBotProps> = ({
   onSendMessage,
   onStreamMessage,
   compact = false,
-  sessionId = null
+  sessionId = null,
+  modelOptions = [],
+  selectedModelKey = '',
+  onSelectModel,
+  repositoryOptions = [],
+  selectedRepository = '',
+  repositoriesLoading = false,
+  repositoriesError = null,
+  onSelectRepository,
 }) => {
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState('');
@@ -133,6 +160,9 @@ export const ChatBot: React.FC<ChatBotProps> = ({
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editText, setEditText] = useState('');
   const [editMetaWidth, setEditMetaWidth] = useState<number | null>(null);
+  const selectedModel = modelOptions.find(
+    (option) => `${option.connectionId}:${option.modelId}` === selectedModelKey,
+  ) ?? null;
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -299,7 +329,7 @@ export const ChatBot: React.FC<ChatBotProps> = ({
         try {
           await onStreamMessage(text, history, (chunk) => {
             target += chunk;
-          });
+          }, selectedModel, selectedRepository || null);
           // Keep animating until the reveal catches up with the full reply
           while (display.length < target.length) {
             await new Promise((resolve) => setTimeout(resolve, 32));
@@ -328,11 +358,13 @@ export const ChatBot: React.FC<ChatBotProps> = ({
       };
 
       setMessages((prev) => [...prev, botMsg]);
-    } catch {
+    } catch (error) {
       const errorMsg: Message = {
         id: (Date.now() + 1).toString(),
         sender: 'assistant',
-        text: 'Sorry, I encountered an issue processing your message. Please try again.',
+        text: error instanceof Error
+          ? error.message
+          : 'Sorry, I encountered an issue processing your message. Please try again.',
         timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
       };
       setMessages((prev) => [...prev, errorMsg]);
@@ -665,6 +697,55 @@ export const ChatBot: React.FC<ChatBotProps> = ({
           <div className="input-toolbar">
           <div className="input-toolbar-left">
             {compact && modeToggle}
+            {repositoriesLoading ? (
+              <span className="chat-repo-loading" role="status">Loading repositories</span>
+            ) : repositoryOptions.length > 0 ? (
+              <label className="chat-repo-picker" title="Choose the repository for this chat">
+                <GitBranch size={14} />
+                <select
+                  aria-label="Select repository"
+                  value={selectedRepository}
+                  onChange={(event) => onSelectRepository?.(event.target.value)}
+                  disabled={isTyping}
+                >
+                  {repositoryOptions.length > 1 && <option value="">Choose a repository</option>}
+                  {repositoryOptions.map((repoFullName) => (
+                    <option value={repoFullName} key={repoFullName}>{repoFullName}</option>
+                  ))}
+                </select>
+                <ChevronDown size={13} />
+              </label>
+            ) : (
+              <a
+                className="chat-repo-setup"
+                href="/settings"
+                title={repositoriesError || 'Connect a repository in Settings'}
+              >
+                <GitBranch size={14} />
+                {repositoriesError ? 'Reconnect GitHub' : 'Connect a repository'}
+              </a>
+            )}
+            {modelOptions.length > 0 ? (
+              <label className="chat-model-picker" title="Choose the model for this chat">
+                <Cpu size={14} />
+                <select
+                  aria-label="Select model"
+                  value={selectedModelKey}
+                  onChange={(event) => onSelectModel?.(event.target.value)}
+                  disabled={isTyping}
+                >
+                  {modelOptions.map((option) => {
+                    const key = `${option.connectionId}:${option.modelId}`;
+                    return <option value={key} key={key}>{option.providerName} · {option.modelName}</option>;
+                  })}
+                </select>
+                <ChevronDown size={13} />
+              </label>
+            ) : (
+              <a className="chat-model-setup" href="/settings/models" title="Connect a model provider">
+                <Cpu size={14} /> Connect a model
+              </a>
+            )}
             <button className="toolbar-btn" title="Attach context" type="button">
               <Plus size={16} />
             </button>

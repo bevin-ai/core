@@ -110,6 +110,9 @@ export const Settings: React.FC = () => {
           <span className="st-nav-item active" aria-current="page">
             <Cpu size={16} /> Repositories
           </span>
+          <Link to="/settings/models" className="st-nav-item">
+            <Lock size={16} /> AI models
+          </Link>
         </nav>
 
         <div className="st-rail-user">

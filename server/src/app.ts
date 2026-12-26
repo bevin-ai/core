@@ -9,6 +9,8 @@ import webhookRoutes from './routes/webhook/routes';
 import sessionRoutes from './routes/sessions/sessions.routes';
 import chatRoutes from './routes/chat/chat.routes';
 import githubRoutes from './routes/github/github.routes'; 
+import internalGithubRoutes from './routes/internal/github.routes';
+import modelConnectionsRoutes from './routes/modelConnections.routes';
 
 const app: Application = express();
 
@@ -56,6 +58,8 @@ app.use('/api', webhookRoutes);
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
+app.use('/api/internal', internalGithubRoutes);
+
 // Session management (authenticated)
 app.use('/api/sessions', sessionRoutes);
 
@@ -63,6 +67,7 @@ app.use('/api/sessions', sessionRoutes);
 app.use('/api/chat', chatRoutes);
 
 app.use('/api/github', githubRoutes);
+app.use('/api/model-connections', modelConnectionsRoutes);
 
 // Health check endpoint
 app.get('/health', (req, res) => {
